@@ -1,0 +1,321 @@
+/*
+ * Programa para optimización de red de fibra óptica
+ * Basado en los algoritmos disponibles en el contexto
+ * Autor: Adolfo García Vázquez - A01741767
+ */
+
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <unordered_set>
+#include <climits>
+#include <string>
+#include <map>
+#include <queue>
+#include <fstream>
+#include <iomanip>
+#include <cmath>
+#include <cfloat>
+
+using namespace std;
+
+#define INF INT_MAX
+#define Edge pair<int, int> // (destino, peso)
+#define Graph vector<vector<Edge>>
+#define Vertex pair<int, int> // (distancia, vertice)
+
+struct Point {
+    float x, y;
+    Point() { x = y = 0; }
+    Point(float x, float y) {
+        this->x = x;
+        this->y = y;
+    }
+};
+
+struct Colonia {
+    string nombre;
+    Point posicion;
+    bool esCentral;
+    int id;
+};
+
+// asc09
+struct GraphMST {
+    int V, E, costMSTPrim;
+    vector<vector<pair<int, int>>> adjList;
+    vector<pair<int, int>> selectedEdgesP;
+    
+    GraphMST(int V, int E) {
+        this->V = V;
+        this->E = E;
+        adjList.resize(V);
+        costMSTPrim = 0;
+    }
+    
+    void addEdge(int u, int v, int w) {
+        adjList[u].push_back({v, w});
+    }
+    
+    void primMST();
+};
+
+// Complejidad: O(v^2)
+// Actividdad Asc06
+void GraphMST::primMST() {
+    int selSource = 0;
+    costMSTPrim = 0;
+    
+    unordered_set<int> selected;
+    unordered_set<int> missing;
+    
+    selected.insert(0);
+    for (int i = 1; i < V; i++) {
+        missing.insert(i);
+    }
+    
+    int connected = V - 1, minCost, selVertex;
+    while (connected) {
+        minCost = INT_MAX;
+        
+        for (auto it1 : selected) {
+            for (auto it2 : adjList[it1]) {
+                if (missing.find(it2.first) != missing.end() && it2.second < minCost) {
+                    minCost = it2.second;
+                    selVertex = it2.first;
+                    selSource = it1;
+                }
+            }
+        }
+        
+        costMSTPrim += minCost;
+        selected.insert(selVertex);
+        missing.erase(selVertex);
+        selectedEdgesP.push_back({selSource, selVertex});
+        connected--;
+    }
+}
+
+// Complejidad: O((V + E) log V)
+// Actividad ASC05
+vector<int> dijkstra(Graph &G, int s) {
+    vector<int> dist(G.size(), INF);
+    dist[s] = 0;
+    priority_queue<Vertex, vector<Vertex>, greater<Vertex>> pq;
+    Vertex vs(0, s);
+    pq.push(vs);
+    
+    while (!pq.empty()) {
+        int u = pq.top().second;
+        pq.pop();
+        for (int j = 0; j < G[u].size(); j++) {
+            Edge e = G[u][j];
+            int v = e.first;
+            int w = e.second;
+            if (dist[v] > dist[u] + w) {
+                dist[v] = dist[u] + w;
+                Vertex vtx(dist[v], v);
+                pq.push(vtx);
+            }
+        }
+    }
+    
+    return dist;
+}
+
+float dist(Point &p1, Point &p2) {
+    return sqrt(((p1.x - p2.x)*(p1.x - p2.x)) + ((p1.y-p2.y)*(p1.y - p2.y)));
+}
+
+// TSP usando programación dinámica
+int tsp(const vector<vector<int>>& d) {
+    int N = (int)d.size();
+    vector<vector<int>> dp(1 << N, vector<int>(N, INF));
+    dp[1][0] = 0; // empezamos desde A (índice 0)
+
+    for (int mask = 1; mask < (1 << N); mask++) {
+        for (int u = 0; u < N; u++) {
+            if (dp[mask][u] == INF) continue;
+            for (int v = 0; v < N; v++) {
+                if (!(mask & (1 << v)) && d[u][v] < INF) {
+                    dp[mask | (1 << v)][v] = min(dp[mask | (1 << v)][v], dp[mask][u] + d[u][v]);
+                }
+            }
+        }
+    }
+
+    int ans = INF;
+    for (int u = 0; u < N; u++)
+        if (d[u][0] < INF)
+            ans = min(ans, dp[(1 << N) - 1][u] + d[u][0]);
+
+    return ans;
+}
+
+// Función para reconstruir el camino en Dijkstra
+vector<int> reconstruirCamino(int origen, int destino, vector<int> &dist, Graph &G) {
+    vector<int> camino;
+    // Esta es una implementación simplificada que solo devuelve origen -> destino
+    camino.push_back(origen);
+    camino.push_back(destino);
+    return camino;
+}
+
+int main() {
+    int n, m, k, q;
+    cin >> n >> m >> k >> q;
+    
+    vector<Colonia> colonias(n);
+    map<string, int> nombreToId;
+    
+    // Leer colonias
+    for (int i = 0; i < n; i++) {
+        cin >> colonias[i].nombre >> colonias[i].posicion.x >> colonias[i].posicion.y >> colonias[i].esCentral;
+        colonias[i].id = i;
+        nombreToId[colonias[i].nombre] = i;
+    }
+    
+    // Crear grafo para MST
+    GraphMST gMST(n, m);
+    Graph gDijkstra(n);
+    vector<vector<int>> matAdj(n, vector<int>(n, INF));
+    map<pair<int,int>, int> costoArista;
+    
+    // Inicializar diagonal
+    for (int i = 0; i < n; i++) {
+        matAdj[i][i] = 0;
+    }
+    
+    // Leer conexiones
+    for (int i = 0; i < m; i++) {
+        string col1, col2;
+        int costo;
+        cin >> col1 >> col2 >> costo;
+        int u = nombreToId[col1];
+        int v = nombreToId[col2];
+        
+        gMST.addEdge(u, v, costo);
+        gMST.addEdge(v, u, costo);
+        gDijkstra[u].push_back({v, costo});
+        gDijkstra[v].push_back({u, costo});
+        matAdj[u][v] = matAdj[v][u] = costo;
+        costoArista[{min(u,v), max(u,v)}] = costo;
+    }
+    
+    // Leer conexiones con nuevo cableado (costo 0)
+    unordered_set<string> nuevoCableado;
+    for (int i = 0; i < k; i++) {
+        string col1, col2;
+        cin >> col1 >> col2;
+        int u = nombreToId[col1];
+        int v = nombreToId[col2];
+        
+        // Crear clave ordenada
+        string clave = (col1 < col2) ? col1 + "-" + col2 : col2 + "-" + col1;
+        nuevoCableado.insert(clave);
+        
+        // Agregar al grafo con costo 0
+        gDijkstra[u].push_back({v, 0});
+        gDijkstra[v].push_back({u, 0});
+        matAdj[u][v] = matAdj[v][u] = 0;
+    }
+    
+    ofstream archivo("checking2.txt");
+    
+    // 1. MST sin incluir conexiones de nuevo cableado
+    archivo << "-------------------" << endl;
+    archivo << "1 – Cableado óptimo de nueva conexión." << endl << endl;
+    gMST.primMST();
+    int costoTotal = 0;
+
+    for (auto edge : gMST.selectedEdgesP) {
+        string col1 = colonias[edge.first].nombre;
+        string col2 = colonias[edge.second].nombre;
+        string clave = (col1 < col2) ? col1 + "-" + col2 : col2 + "-" + col1;
+        
+        if (nuevoCableado.find(clave) == nuevoCableado.end()) {
+            int costo = costoArista[{min(edge.first, edge.second), max(edge.first, edge.second)}];
+            archivo << col1 << " - " << col2 << " " << costo << endl;
+            costoTotal += costo;
+        }
+    }
+    archivo << endl << "Costo Total: " << costoTotal << endl << endl;
+    
+    // 2. TSP para colonias no centrales
+    archivo << "-------------------" << endl;
+    archivo << "2 – La ruta óptima." << endl << endl;
+    vector<int> noCentrales;
+    for (int i = 0; i < n; i++) {
+        if (!colonias[i].esCentral) {
+            noCentrales.push_back(i);
+        }
+    }
+    
+    if (!noCentrales.empty()) {
+        // Crear una matriz de adyacencia reducida para las colonias no centrales
+        vector<vector<int>> matAdjNoCentrales(noCentrales.size(), vector<int>(noCentrales.size(), INF));
+        for (size_t i = 0; i < noCentrales.size(); i++) {
+            for (size_t j = 0; j < noCentrales.size(); j++) {
+                matAdjNoCentrales[i][j] = matAdj[noCentrales[i]][noCentrales[j]];
+            }
+        }
+
+        // Calcular el costo del TSP
+        int costoTSP = tsp(matAdjNoCentrales);
+
+        archivo << "Costo total del TSP: " << costoTSP << endl;
+    }
+    
+    // 3. Rutas entre centrales
+    archivo << "-------------------" << endl;
+    archivo << "3 – Caminos más cortos entre centrales." << endl << endl;
+    
+    vector<int> centrales;
+    for (int i = 0; i < n; i++) {
+        if (colonias[i].esCentral) {
+            centrales.push_back(i);
+        }
+    }
+    
+    for (int i = 0; i < centrales.size(); i++) {
+        for (int j = i + 1; j < centrales.size(); j++) {
+            vector<int> distancias = dijkstra(gDijkstra, centrales[i]);
+            vector<int> camino = reconstruirCamino(centrales[i], centrales[j], distancias, gDijkstra);
+            
+            for (int k = 0; k < camino.size(); k++) {
+                archivo << colonias[camino[k]].nombre;
+                if (k < camino.size() - 1) archivo << " - ";
+            }
+            archivo << " (" << distancias[centrales[j]] << ")" << endl;
+        }
+    }
+    archivo << endl;
+    
+    // 4. Nuevas colonias
+    archivo << "-------------------" << endl;
+    archivo << "4 – Conexión de nuevas colonias." << endl << endl;
+    for (int i = 0; i < q; i++) {
+        string nombreNueva;
+        Point posNueva;
+        cin >> nombreNueva >> posNueva.x >> posNueva.y;
+        
+        float minDist = FLT_MAX;
+        string coloniaVecina;
+        
+        for (int j = 0; j < n; j++) {
+            float distancia = dist(posNueva, colonias[j].posicion);
+            if (distancia < minDist) {
+                minDist = distancia;
+                coloniaVecina = colonias[j].nombre;
+            }
+        }
+        
+        archivo << nombreNueva << " debe conectarse con " << coloniaVecina << endl;
+    }
+    
+    archivo << endl << "-------------------" << endl;
+    archivo.close();
+    
+    return 0;
+}
+//g++ -o main.exe main.cpp && main.exe < in.txt > out.txt
