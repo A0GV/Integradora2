@@ -4,22 +4,13 @@
 Tecnologico - AltaVista 15
 LindaVista - Roma 17
 Roma - AltaVista 18
-Purisima - Tecnologico 40
 
-Costo Total: 90
-
--------------------
-2 – La ruta óptima.
-
-Purisima - Roma - AltaVista - Purisima
-
-La Ruta Óptima tiene un costo total de: 148
+Costo Total: 50
 
 -------------------
 3 – Caminos más cortos entre centrales.
 
-LindaVista - Tecnologico (0)
-
+LindaVista - Roma - AltaVista - Tecnologico (50)
 -------------------
 4 – Conexión de nuevas colonias.
 

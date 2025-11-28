@@ -19,6 +19,7 @@
 
 using namespace std;
 
+#define MAX 50
 #define INF INT_MAX
 #define Edge pair<int, int> // (destino, peso)
 #define Graph vector<vector<Edge>>
@@ -111,6 +112,53 @@ void GraphMST::kruskalMST() {
     }
 }
 
+// Agregar matriz de precedentes después de inicMatAdj
+void inicMatAdj(int matAdj[MAX][MAX], int pred[MAX][MAX], int n) {
+    for(int i = 0; i < n; i++) {
+        for(int j = 0; j < n; j++) {
+            if(i == j) {
+                matAdj[i][j] = 0;
+                pred[i][j] = -1;
+            } else {
+                matAdj[i][j] = INF;
+                pred[i][j] = -1;
+            }
+        }
+    }
+}
+
+// Modificar Floyd para incluir precedentes
+void floyd(int matAdj[MAX][MAX], int pred[MAX][MAX], int v) {
+    for(int k = 0; k < v; ++k) {
+        for(int i = 0; i < v; ++i) {
+            for(int j = 0; j < v; ++j) {
+                if(matAdj[i][k] != INF && matAdj[k][j] != INF && 
+                   matAdj[i][j] > matAdj[i][k] + matAdj[k][j]) {
+                    matAdj[i][j] = matAdj[i][k] + matAdj[k][j];
+                    pred[i][j] = k;
+                }
+            }
+        }
+    }
+}
+
+// Función corregida para reconstruir camino
+void imprimirCamino(int pred[MAX][MAX], vector<Colonia>& colonias, int i, int j, ofstream& archivo, bool first = true) {
+    if (pred[i][j] == -1) {
+        // Conexión directa
+        if (first) {
+            archivo << colonias[i].nombre << " - " << colonias[j]. nombre;
+        } else {
+            archivo << colonias[j].nombre;
+        }
+    } else {
+        // Hay un nodo intermedio
+        imprimirCamino(pred, colonias, i, pred[i][j], archivo, first);
+        archivo << " - ";
+        imprimirCamino(pred, colonias, pred[i][j], j, archivo, false);
+    }
+}
+
 
 // geometriaComputacional.cpp
 float dist(Point &p1, Point &p2) {
@@ -133,10 +181,18 @@ int main() {
     
     // Crear grafo para MST usando solo Kruskal
     GraphMST gMST(n, m);
-    Graph gDijkstra(n);
-    vector<vector<int>> matAdj(n, vector<int>(n, INF));
+    int matAdj[MAX][MAX];
+    int pred[MAX][MAX];
+    inicMatAdj(matAdj, pred, n);
     map<pair<int,int>, int> costoArista;
     
+    vector<int> centrales;
+    for (int i = 0; i < n; i++) {
+        if (colonias[i]. esCentral) {
+            centrales. push_back(i);
+        }
+    }
+
     // Inicializar diagonal
     for (int i = 0; i < n; i++) {
         matAdj[i][i] = 0;
@@ -152,9 +208,8 @@ int main() {
         
         gMST.addEdge(u, v, costo);
         gMST.addEdge(v, u, costo);
-        gDijkstra[u].push_back({v, costo});
-        gDijkstra[v].push_back({u, costo});
         matAdj[u][v] = matAdj[v][u] = costo;
+        pred[u][v] = pred[v][u] = -1;
         costoArista[{min(u,v), max(u,v)}] = costo;
     }
     
@@ -169,12 +224,9 @@ int main() {
         // Crear clave ordenada
         string clave =col1 + "-" + col2;
         nuevoCableado.insert(clave);
-        
-        // Agregar al grafo con costo 0
-        gDijkstra[u].push_back({v, 0});
-        gDijkstra[v].push_back({u, 0});
-        matAdj[u][v] = matAdj[v][u] = 0;
     }
+
+
     
     ofstream archivo("checking2.txt");
     
@@ -196,6 +248,19 @@ int main() {
         }
     }
     archivo << endl << "Costo Total: " << costoTotal << endl << endl;
+
+    archivo << "-------------------" << endl;
+    archivo << "3 – Caminos más cortos entre centrales." << endl << endl;
+
+    floyd(matAdj, pred, n);
+    
+    for (int i = 0; i < centrales.size(); i++) {
+        for (int j = i + 1; j < centrales. size(); j++) {
+            imprimirCamino(pred, colonias, centrales[i], centrales[j], archivo);
+            archivo << " (" << matAdj[centrales[i]][centrales[j]] << ")" << endl;
+        }
+}
+
     
     // 4.  Nuevas colonias
     archivo << "-------------------" << endl;
